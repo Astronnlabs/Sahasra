@@ -13,10 +13,19 @@ const NAV = [
 ];
 
 /** Page title for the browser tab. */
-export function usePageTitle(title: string) {
+export function usePageTitle(title: string, description?: string) {
   useEffect(() => {
     document.title = title;
-  }, [title]);
+    if (description) document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+    // One canonical address per page (https://sahaasra.in/<page>), so search engines never index duplicates.
+    let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'canonical';
+      document.head.appendChild(link);
+    }
+    link.href = `https://sahaasra.in${window.location.pathname === '/' ? '/' : window.location.pathname.replace(/\/+$/, '')}`;
+  }, [title, description]);
 }
 
 export function Layout() {
@@ -102,7 +111,11 @@ export function Layout() {
               <Logo className="h-6 w-6" /> SAHAASRA
             </div>
             <p className="muted mt-2 text-sm">GST billing and business software for Indian shops.</p>
-            <AstronLabsCredit className="mt-4" />
+            <a href="https://www.astronlabs.in/" target="_blank" rel="noopener"><AstronLabsCredit className="mt-4" /></a>
+            <p className="muted mt-3 text-sm">
+              Also from Astron Labs:{' '}
+              <a className="font-medium text-brand-600 hover:underline dark:text-brand-300" href="https://vaahak.in/" target="_blank" rel="noopener">VAAHAK</a>, WhatsApp business automation.
+            </p>
             <p className="muted mt-3 text-sm">© {new Date().getFullYear()} {COMPANY.legalName}. All rights reserved.</p>
           </div>
           <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Footer">

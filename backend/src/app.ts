@@ -9,6 +9,7 @@ import { errorHandler, HttpError, notFound } from './lib/http.js';
 import { PAYU_FORM_HOSTS, planLocked } from './lib/subscription.js';
 import { payuReturn, subscriptionRouter } from './routes/subscription.js';
 import { csrfGuard, loadAuth, requireAuth } from './middleware/auth.js';
+import { accIntegrationRouter } from './routes/accIntegration.js';
 import { adminRouter } from './routes/admin.js';
 import { analyticsRouter } from './routes/analytics.js';
 import { authRouter } from './routes/auth.js';
@@ -56,6 +57,8 @@ export function createApp() {
   api.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
+  // Read-only feed for Astron Command Center (key-authenticated, GET only; off unless ACC_INTEGRATION_KEY is set).
+  api.use('/integration/acc/v1', accIntegrationRouter);
   api.use(csrfGuard);
   api.use(loadAuth);
   api.use('/auth', authRouter);

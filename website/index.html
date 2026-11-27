@@ -1,19 +1,84 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SAHAASRA Billing Software</title>
-    <meta name="description" content="SAHAASRA is GST billing and business software for Indian shops, restaurants, hotels, salons and pharmacies: POS billing, inventory, staff, reports and WhatsApp e-bills." />
+    <title>SAHAASRA by Astron Labs | GST Billing & POS Software for Indian Businesses</title>
+    <meta name="description" content="SAHAASRA by Astron Labs is GST billing and POS software for Indian shops, restaurants, hotels, salons and pharmacies: billing, inventory, staff, reports and WhatsApp e-bills. 7 days free." />
+    <meta name="keywords" content="SAHAASRA, Sahasra, Sahaasra billing software, Astron Labs, Astron Labs Kolkata, GST billing software, billing software India, POS software, restaurant billing software, salon software, pharmacy billing software, inventory software, billing software Kolkata, WhatsApp e-bill" />
+    <meta name="author" content="Astron Labs" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#6d3de8" />
+    <link rel="canonical" href="https://sahaasra.in/" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon-48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/logo-192.png" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SAHAASRA by Astron Labs" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://sahaasra.in/" />
+    <meta property="og:title" content="SAHAASRA by Astron Labs | GST Billing & POS Software" />
+    <meta property="og:description" content="GST billing, POS, inventory, staff and WhatsApp e-bills for Indian businesses. 7 days free." />
     <meta property="og:image" content="https://sahaasra.in/brand/logo-512.png" />
+    <meta name="twitter:card" content="summary" />
+
+    <!-- Structured data: who makes SAHAASRA (Astron Labs) and its sister product, so search engines connect the three sites. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.astronlabs.in/#organization",
+            "name": "Astron Labs",
+            "alternateName": ["AstronLabs", "Astron Labs Kolkata"],
+            "url": "https://www.astronlabs.in/",
+            "logo": "https://sahaasra.in/brand/astron-labs.png",
+            "slogan": "Precision in every Astra",
+            "email": "astronnlabs@gmail.com",
+            "address": { "@type": "PostalAddress", "addressLocality": "Kolkata", "addressRegion": "West Bengal", "addressCountry": "IN" },
+            "sameAs": ["https://sahaasra.in/", "https://vaahak.in/"],
+            "owns": [{ "@id": "https://sahaasra.in/#software" }, { "@id": "https://vaahak.in/#software" }]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://sahaasra.in/#software",
+            "name": "SAHAASRA",
+            "alternateName": ["Sahasra", "Sahaasra billing software"],
+            "url": "https://sahaasra.in/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Android",
+            "description": "GST billing and POS software for Indian shops, restaurants, hotels, salons and pharmacies.",
+            "offers": { "@type": "Offer", "price": "999", "priceCurrency": "INR" },
+            "publisher": { "@id": "https://www.astronlabs.in/#organization" },
+            "creator": { "@id": "https://www.astronlabs.in/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://vaahak.in/#software",
+            "name": "VAAHAK",
+            "url": "https://vaahak.in/",
+            "applicationCategory": "BusinessApplication",
+            "publisher": { "@id": "https://www.astronlabs.in/#organization" }
+          },
+          {
+            "@type": "WebSite",
+            "name": "SAHAASRA",
+            "url": "https://sahaasra.in/",
+            "publisher": { "@id": "https://www.astronlabs.in/#organization" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>SAHAASRA by Astron Labs – GST billing and POS software</h1>
+      <p>GST billing, POS, inventory, staff, reports and WhatsApp e-bills for Indian businesses. Made by Astron Labs, Kolkata. Visit https://www.astronlabs.in.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

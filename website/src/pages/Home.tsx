@@ -56,7 +56,10 @@ const STEPS = [
 ];
 
 export function HomePage() {
-  usePageTitle('SAHAASRA Billing Software');
+  usePageTitle(
+    'SAHAASRA by Astron Labs | GST Billing & POS Software for Indian Businesses',
+    'SAHAASRA by Astron Labs is GST billing and POS software for Indian shops, restaurants, hotels, salons and pharmacies: billing, inventory, staff, reports and WhatsApp e-bills. 7 days free.',
+  );
   return (
     <>
       {/* Hero */}
@@ -230,8 +233,14 @@ export function HomePage() {
               <Eyebrow>Our company</Eyebrow>
               <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">SAHAASRA is a product of {COMPANY.parent}</h2>
               <p className="muted mt-3 text-[16px] leading-7">
-                {COMPANY.parent} builds software for Indian businesses. SAHAASRA brings billing, stock, staff and GST together, and {COMPANY.parent} develops, hosts and supports it.
+                {COMPANY.parent} is a software, AI and digital marketing company from Kolkata, India. It builds websites, custom
+                software, AI chatbots and WhatsApp automation for businesses, and runs its own products: SAHAASRA for GST billing and
+                business management, and VAAHAK for WhatsApp business messaging. {COMPANY.parent} develops, hosts and supports SAHAASRA.
               </p>
+              <div className="mt-5 flex flex-wrap gap-3 text-sm">
+                <a className="btn btn-outline btn-sm" href="https://www.astronlabs.in/" target="_blank" rel="noopener">About Astron Labs</a>
+                <a className="btn btn-outline btn-sm" href="https://vaahak.in/" target="_blank" rel="noopener">VAAHAK – WhatsApp automation</a>
+              </div>
             </div>
           </div>
         </div>

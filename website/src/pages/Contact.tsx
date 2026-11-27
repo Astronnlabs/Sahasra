@@ -2,14 +2,24 @@ import { Building2, Clock, Mail, MapPin, Phone, Receipt } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { usePageTitle } from '../components/Layout';
 import { AstronLabsLogo } from '../components/AstronLabs';
+import { EnquiryForm } from '../components/EnquiryForm';
 import { PageHead } from '../components/Section';
 import { COMPANY, telHref } from '../config';
 
 export function ContactPage() {
-  usePageTitle('Contact SAHAASRA');
+  usePageTitle('Contact SAHAASRA – Book a Free Demo of GST Billing Software', 'Book a free demo of SAHAASRA GST billing and POS software, or ask about plans. Call or WhatsApp +91 62908 54388. A product of Astron Labs, Kolkata.');
   return (
     <>
       <PageHead title="Contact us">We’re happy to help with sign-up, plans, payments and using SAHAASRA.</PageHead>
+      <section className="container-x pt-12">
+        <div className="card p-6 sm:p-8">
+          <h2 className="text-lg font-semibold">Send us a message or book a free demo</h2>
+          <p className="muted mt-1 text-sm">We usually reply within a few working hours.</p>
+          <div className="mt-6">
+            <EnquiryForm />
+          </div>
+        </div>
+      </section>
       <section className="container-x grid gap-5 py-12 md:grid-cols-2">
         <div className="card p-6">
           <h2 className="text-lg font-semibold">Support</h2>

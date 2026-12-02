@@ -54,6 +54,8 @@ export interface CartState {
   notes: string;
   /** Trade (contractor / wholesale) prices for this bill. */
   priceList?: 'retail' | 'trade';
+  /** Employee who handled this sale (applies to lines without their own staff). */
+  staffId?: string;
 }
 
 export type HeldBill = ServerHeldBill<CartState>;
@@ -81,6 +83,7 @@ export type CartAction =
   | { type: 'discount'; key: string; pct: number }
   | { type: 'remove'; key: string }
   | { type: 'staff'; key: string; staffId: string; serviceId?: string }
+  | { type: 'billStaff'; staffId: string }
   | { type: 'customer'; customer: CartCustomer }
   | { type: 'billDiscount'; value: CartState['billDiscount'] }
   | { type: 'notes'; notes: string }
@@ -120,6 +123,8 @@ function reducer(state: CartState, action: CartAction): CartState {
           return { ...l, partStaff };
         }),
       };
+    case 'billStaff':
+      return { ...state, staffId: action.staffId || undefined };
     case 'customer':
       return { ...state, customer: action.customer };
     case 'billDiscount':

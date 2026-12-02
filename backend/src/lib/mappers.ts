@@ -125,7 +125,7 @@ export function saleOut(s: Sale & { items: SaleItem[] }) {
     customerId: p.customerId ?? undefined,
     notes: p.notes ?? undefined,
     seller: p.seller ?? undefined,
-    items: s.items.map((i) => ({ id: i.id, productId: i.productId ?? undefined, serviceId: i.serviceId ?? undefined, packageId: i.packageId ?? undefined, packageName: i.packageName || undefined, name: i.name, sku: i.sku, hsn: i.hsn, qty: num(i.qty), rate: num(i.rate), discount: num(i.discount), gstRate: num(i.gstRate), staff: i.staff || undefined })),
+    items: s.items.map((i) => ({ id: i.id, productId: i.productId ?? undefined, serviceId: i.serviceId ?? undefined, packageId: i.packageId ?? undefined, packageName: i.packageName || undefined, name: i.name, sku: i.sku, hsn: i.hsn, qty: num(i.qty), rate: num(i.rate), discount: num(i.discount), gstRate: num(i.gstRate), staffId: i.staffId ?? undefined, staff: i.staff || undefined })),
   };
 }
 

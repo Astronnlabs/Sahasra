@@ -24,7 +24,8 @@ VAAHAK will go beside it the same way: `/srv/vaahak`, user `vaahak`, its own dat
 
 | Task | Command |
 |---|---|
-| Update to the latest code on GitHub | `bash /srv/sahaasra/app/deploy/vps/deploy.sh` |
+| Auto-deploy from Windows (pushes & deploys) | `powershell -ExecutionPolicy Bypass -File .\deploy\vps\auto-deploy.ps1` |
+| Update to the latest code on GitHub (on server) | `bash /srv/sahaasra/app/deploy/vps/deploy.sh` |
 | Change settings | `nano /srv/sahaasra/shared/.env` then `systemctl restart sahaasra` |
 | Is it running? | `systemctl status sahaasra` |
 | Logs | `journalctl -u sahaasra -f` |

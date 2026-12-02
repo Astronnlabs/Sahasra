@@ -35,6 +35,11 @@ const AMOUNT_FILTER = [
   { value: '5000-999999999', label: 'Above ₹5,000' },
 ];
 
+function saleEmployees(s: Sale) {
+  const staff = Array.from(new Set(s.items.map((i) => i.staff?.trim()).filter((x): x is string => !!x)));
+  return staff.length ? staff : s.cashier ? [s.cashier] : [];
+}
+
 export function returnColumns(partyLabel: string): Column<ReturnRecord>[] {
   return [
     { id: 'ref', header: 'Return no.', hideable: false, cell: (r) => <span className="font-semibold">{r.ref}</span> },
@@ -92,6 +97,11 @@ export function SalesPage() {
     );
   };
 
+  const employeeOptions = useMemo(
+    () => Array.from(new Set((data ?? []).flatMap(saleEmployees))).sort().map((n) => ({ value: n, label: n })),
+    [data],
+  );
+
   const columns: Column<Sale>[] = [
     { id: 'invoice', header: 'Invoice', hideable: false, sortValue: (s) => s.invoiceNo, cell: (s) => <span className="font-semibold text-primary">{s.invoiceNo}</span> },
     {
@@ -110,6 +120,7 @@ export function SalesPage() {
     { id: 'items', header: 'Items', align: 'right', defaultHidden: true, cell: (s) => s.items.reduce((n, i) => n + i.qty, 0) },
     { id: 'amount', header: 'Amount', align: 'right', sortValue: (s) => s.total, cell: (s) => <span className="font-semibold">{formatINR(s.total)}</span> },
     { id: 'payment', header: 'Payment', cell: (s) => PAYMENT_LABELS[s.payment] },
+    { id: 'soldBy', header: 'Sold by', sortValue: (s) => saleEmployees(s).join(', '), cell: (s) => <span className="text-muted-foreground">{saleEmployees(s).join(', ') || '—'}</span> },
     { id: 'cashier', header: 'Cashier', defaultHidden: true, cell: (s) => s.cashier },
     { id: 'status', header: 'Status', cell: (s) => <StatusBadge status={s.status} /> },
   ];
@@ -144,12 +155,13 @@ export function SalesPage() {
             isLoading={isLoading}
             columns={columns}
             getRowId={(s) => s.id}
-            searchText={(s) => `${s.invoiceNo} ${s.customerName}`}
-            searchPlaceholder="Search invoice or customer"
+            searchText={(s) => `${s.invoiceNo} ${s.customerName} ${saleEmployees(s).join(' ')}`}
+            searchPlaceholder="Search invoice, customer or employee"
             onRowClick={setViewing}
             initialSort={{ id: 'date', dir: 'desc' }}
             filters={[
               { id: 'date', label: 'Dates', options: DATE_FILTER, predicate: (s, v) => differenceInCalendarDays(new Date(), parseISO(s.date)) <= Number(v) },
+              ...(employeeOptions.length ? [{ id: 'employee', label: 'Employees', options: employeeOptions, predicate: (s: Sale, v: string) => saleEmployees(s).includes(v) }] : []),
               { id: 'payment', label: 'Payments', options: PAYMENT_OPTIONS, predicate: (s, v) => s.payment === v },
               {
                 id: 'status',
@@ -212,7 +224,9 @@ export function SalesPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <StatusBadge status={viewing.status} />
-              <span className="text-xs text-muted-foreground">Billed by {viewing.cashier} · {viewing.branch}</span>
+              <span className="text-xs text-muted-foreground">
+                {saleEmployees(viewing).join(', ') !== viewing.cashier ? `Sold by ${saleEmployees(viewing).join(', ')} · ` : ''}Billed by {viewing.cashier} · {viewing.branch}
+              </span>
             </div>
             <InvoicePreview sale={viewing} />
           </div>

@@ -1,10 +1,11 @@
 import { Prisma, type Employee } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
+import { aggregateEmployeeSales, buildEmployeeLookup, counted, inWindow, loadEmployees, loadSales, periodWindow, saleStaffShares } from '../analytics/data.js';
 import { db } from '../db.js';
 import { audit } from '../lib/audit.js';
 import { crud } from '../lib/crud.js';
-import { badRequest } from '../lib/http.js';
+import { badRequest, notFound } from '../lib/http.js';
 import { employeeOut } from '../lib/mappers.js';
 import { deductionsFor, payrollSettingsOf, payrollSettingsSchema } from '../lib/payroll.js';
 import { num, plain, round2 } from '../lib/serialize.js';
@@ -57,6 +58,56 @@ peopleRouter.get('/pos/staff', requireTenant, guard(['pos', 'sales', 'appointmen
 peopleRouter.get('/employees', requireTenant, guard(['employees', 'attendance', 'payroll', 'appointments', 'services']), async (req, res) => {
   const rows = await db.employee.findMany({ where: { tenantId: tid(req) }, orderBy: { name: 'asc' } });
   res.json(await withToday(tid(req), rows));
+});
+
+/** Sales handled by one employee (by line-level staff assignment or matching cashier name). */
+peopleRouter.get('/employees/:id/sales', requireTenant, guard(['employees', 'sales', 'reports']), async (req, res) => {
+  const tenantId = tid(req);
+  const employee = await db.employee.findFirst({ where: { id: String(req.params.id), tenantId } });
+  if (!employee) throw notFound('Employee');
+  const range = z.enum(['today', 'yesterday', '7d', '30d', 'month', 'quarter', 'year', 'all']).catch('30d').parse(req.query.range);
+  const w = range === 'all' ? null : periodWindow(range);
+  const [employees, allSales] = await Promise.all([loadEmployees(tenantId), loadSales(tenantId, w?.start)]);
+  const sales = allSales.filter(counted).filter((s) => !w || inWindow(s.date, w.start, w.end));
+  const lookup = buildEmployeeLookup(employees);
+  const key = `emp:${employee.id}`;
+
+  let total = 0;
+  let totalQty = 0;
+  const bills: { id: string; invoiceNo: string; date: string; customerName: string; items: string; amount: number; billTotal: number; payment: string; status: string }[] = [];
+  for (const s of sales) {
+    const share = saleStaffShares(s, lookup).find((x) => x.key === key);
+    if (!share) continue;
+    total += share.revenue;
+    totalQty += share.qty;
+    const matchedItems = s.items.filter((i) => i.staffId === employee.id || (!i.staffId && (i.staff.trim().toLowerCase() === employee.name.trim().toLowerCase() || (!i.staff.trim() && s.cashier.trim().toLowerCase() === employee.name.trim().toLowerCase()))));
+    bills.push({
+      id: s.id,
+      invoiceNo: s.invoiceNo,
+      date: s.date.toISOString(),
+      customerName: s.customerName,
+      items: (matchedItems.length ? matchedItems : s.items).map((i) => `${i.name}${i.qty !== 1 ? ` × ${i.qty}` : ''}`).join(', '),
+      amount: round2(share.revenue),
+      billTotal: s.total,
+      payment: s.payment,
+      status: s.status,
+    });
+  }
+
+  // Also include comparative rank among active team in this period.
+  const ranked = aggregateEmployeeSales(sales, employees, false);
+  const rank = ranked.findIndex((r) => r.key === key);
+  res.json({
+    summary: {
+      total: round2(total),
+      bills: bills.length,
+      items: Math.round(totalQty * 100) / 100,
+      avgBill: bills.length ? round2(total / bills.length) : 0,
+      rank: rank >= 0 ? rank + 1 : null,
+      sellersCount: ranked.length,
+    },
+    bills: bills.reverse(),
+  });
 });
 
 crud(peopleRouter, {

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BarChart3, Building2, CalendarDays, Download, FileSpreadsheet, FileText, Landmark, Package, PiggyBank, Truck, UsersRound, Users, Wallet, CreditCard, type LucideIcon } from 'lucide-react';
+import { BarChart3, Building2, CalendarDays, Download, FileSpreadsheet, FileText, Landmark, Package, PiggyBank, Truck, UserCheck, UsersRound, Users, Wallet, CreditCard, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AreaTrendChart, BarsChart, ChartLegend, DonutChart } from '@/components/charts/Charts';
 import { ChartCard } from '@/components/charts/ChartCard';
 import { useChartTheme } from '@/components/charts/useChartTheme';
@@ -22,6 +23,7 @@ import { usePageAccess } from '@/hooks/usePageAccess';
 /** `pages`: the report shows only if the user can open at least one of them (same rule on the server). */
 const CATEGORIES: { id: ReportCategory; label: string; icon: LucideIcon; description: string; pages: string[] }[] = [
   { id: 'sales', label: 'Sales', icon: BarChart3, description: 'Revenue, invoices and categories', pages: ['sales', 'pos'] },
+  { id: 'employee-sales', label: 'Employee sales', icon: UserCheck, description: 'Sales by staff & cashier', pages: ['sales', 'pos'] },
   { id: 'profit', label: 'Profit', icon: PiggyBank, description: 'P&L and margins', pages: ['sales', 'pos'] },
   { id: 'inventory', label: 'Inventory', icon: Package, description: 'Stock value and turnover', pages: ['inventory'] },
   { id: 'customers', label: 'Customers', icon: Users, description: 'Segments, top buyers, dues', pages: ['customers'] },
@@ -55,8 +57,16 @@ export function ReportsPage() {
   const { hasPermission } = useAuth();
   // Only reports whose pages this business and role can open (profit also needs the "view profit" permission).
   const available = CATEGORIES.filter((cat) => cat.pages.some((p) => can(p)) && (cat.id !== 'profit' || hasPermission('Reports', 'viewProfit')));
-  const [picked, setCategory] = useState<ReportCategory>('sales');
-  const category = available.some((x) => x.id === picked) ? picked : available[0]?.id;
+  const [params, setParams] = useSearchParams();
+  const initialParam = params.get('category') as ReportCategory | null;
+  const [picked, setPicked] = useState<ReportCategory>(initialParam ?? 'sales');
+  const currentParam = params.get('category') as ReportCategory | null;
+  const requested = currentParam && available.some((x) => x.id === currentParam) ? currentParam : picked;
+  const category = available.some((x) => x.id === requested) ? requested : available[0]?.id;
+  const setCategory = (id: ReportCategory) => {
+    setPicked(id);
+    setParams({ category: id }, { replace: true });
+  };
   const [range, setRange] = useState('30d');
   const [branch, setBranch] = useState('all');
   const { data, isLoading, isFetching } = useQuery({

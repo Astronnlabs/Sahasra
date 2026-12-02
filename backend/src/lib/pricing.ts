@@ -84,7 +84,7 @@ function allocate(total: number, weights: number[]) {
  * Turns POS lines into invoice lines: catalogue prices, option and add-on prices,
  * trade price, and packages expanded into their parts (price split by each part's value).
  */
-export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], opts: { canFreeText: boolean; priceList: 'retail' | 'trade' }) {
+export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], opts: { canFreeText: boolean; priceList: 'retail' | 'trade'; defaultStaffId?: string }) {
   const packageIds = lines.map((l) => l.packageId).filter((x): x is string => !!x);
   const packages: Package[] = packageIds.length ? await tx.package.findMany({ where: { tenantId, id: { in: packageIds } } }) : [];
   const parts = packages.flatMap((p) => asArray<PackagePart>(p.items));
@@ -101,13 +101,14 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
   });
   const missing = [...new Set(linkedIds)].filter((id) => !products.some((p) => p.id === id));
   if (missing.length) products.push(...(await tx.product.findMany({ where: { tenantId, id: { in: missing } } })));
-  // Staff named on service lines must be this business's active employees.
-  const staffIds = [...new Set(lines.flatMap((l) => [l.staffId, ...Object.values(l.staffFor ?? {})]).filter((x): x is string => !!x))];
+  // Staff named on lines (or the bill-level salesperson) must be this business's active employees.
+  const staffIds = [...new Set([opts.defaultStaffId, ...lines.flatMap((l) => [l.staffId, ...Object.values(l.staffFor ?? {})])].filter((x): x is string => !!x))];
   const employees = staffIds.length ? await tx.employee.findMany({ where: { tenantId, id: { in: staffIds } }, select: { id: true, name: true, status: true } }) : [];
   const staffOf = (id: string | undefined) => {
-    if (!id) return { staffId: null, staff: '' };
-    const e = employees.find((x) => x.id === id);
-    if (!e || e.status === 'inactive') throw badRequest('The staff member chosen for a service is no longer an active employee. Choose again.');
+    const resolved = id ?? opts.defaultStaffId;
+    if (!resolved) return { staffId: null, staff: '' };
+    const e = employees.find((x) => x.id === resolved);
+    if (!e || e.status === 'inactive') throw badRequest('The staff member chosen for a sale is no longer an active employee. Choose again.');
     return { staffId: e.id, staff: e.name };
   };
   const productOf = (id: string, label: string) => {
@@ -158,7 +159,7 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
         const tracked = x.product && !x.product.isSelfProduct;
         if (x.service) given.push({ service: x.service, times: x.c.qty * l.qty });
         out.push({
-          ...(x.service ? staffOf(l.staffFor?.[x.service.id]) : { staffId: null, staff: '' }),
+          ...(x.service ? staffOf(l.staffFor?.[x.service.id] ?? l.staffId) : staffOf(l.staffId)),
           productId: x.product?.id ?? null,
           serviceId: x.service?.id ?? null,
           packageId: pkg.id,
@@ -213,6 +214,7 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
       const name = `${p.name}${option ? ` (${option.name})` : ''}`;
       // The line discount (from POS) is shared across the item and its extras by value.
       const discounts = allocate(l.discount, [rate, ...typed.map((a) => Number(a.price)), ...linked.map((a) => Number(a.price))].map((v) => v * l.qty));
+      const lineStaff = staffOf(l.staffId);
       out.push({
         productId: p.id,
         serviceId: null,
@@ -228,8 +230,7 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
         gstRate: num(p.gstRate),
         cost: round2(num(p.purchasePrice) * factor),
         serials,
-        staffId: null,
-        staff: '',
+        ...lineStaff,
       });
       typed.forEach((a, i) => {
         out.push({
@@ -247,8 +248,7 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
           gstRate: num(p.gstRate),
           cost: round2(Number(a.cost ?? 0)),
           serials: [],
-          staffId: null,
-          staff: '',
+          ...lineStaff,
         });
       });
       linked.forEach((a, i) => {
@@ -269,8 +269,7 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
           gstRate: num(x.gstRate),
           cost: round2(Number(a.cost) || num(x.purchasePrice)),
           serials: [],
-          staffId: null,
-          staff: '',
+          ...lineStaff,
         });
       });
       continue;
@@ -279,7 +278,7 @@ export async function priceLines(tx: Tx, tenantId: string, lines: BillLine[], op
     // Free-text line (not in the catalogue): owners/admins only.
     if (!opts.canFreeText) throw forbidden('Only items from your catalogue can be billed.');
     if (l.rate === undefined) throw badRequest(`Enter a price for ${l.name}.`);
-    out.push({ productId: null, serviceId: null, packageId: null, packageName: '', name: l.name, sku: '', hsn: l.hsn ?? '', qty: l.qty, stockQty: 0, rate: l.rate, discount: l.discount, gstRate: l.gstRate ?? 0, cost: 0, serials: [], staffId: null, staff: '' });
+    out.push({ productId: null, serviceId: null, packageId: null, packageName: '', name: l.name, sku: '', hsn: l.hsn ?? '', qty: l.qty, stockQty: 0, rate: l.rate, discount: l.discount, gstRate: l.gstRate ?? 0, cost: 0, serials: [], ...staffOf(l.staffId) });
   }
 
   for (const i of out) if (i.discount > i.qty * i.rate + 0.001) throw badRequest(`Discount on ${i.name} is larger than its price.`);

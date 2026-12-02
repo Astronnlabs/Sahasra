@@ -1,30 +1,55 @@
 import { useQuery } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
-import { Briefcase, Building2, Download, FileText, Mail, MapPin, Phone, UsersRound } from 'lucide-react';
+import { Briefcase, Building2, CalendarDays, Download, FileText, Mail, MapPin, Phone, ReceiptText, TrendingUp, UsersRound } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DetailList } from '@/components/common/DetailList';
 import { ProfileHeader } from '@/components/common/ProfileHeader';
+import { StatCard } from '@/components/common/StatCard';
 import { Timeline } from '@/components/common/Timeline';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { StatusBadge } from '@/components/feedback/StatusBadge';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DataTable, type Column } from '@/components/tables/DataTable';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { Select } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PAYMENT_LABELS } from '@/features/sales/salesMeta';
 import { qk } from '@/hooks/queries';
-import { formatDate, formatINR } from '@/lib/format';
+import { usePageAccess } from '@/hooks/usePageAccess';
+import { formatDate, formatINR, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { employeesService } from '@/services';
+import { employeesService, type EmployeeSalesBill } from '@/services';
+import type { PaymentMethod } from '@/types';
 import { ATTENDANCE_META, ATTENDANCE_ORDER } from './attendanceMeta';
+
+const SALES_RANGES = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: 'month', label: 'This month' },
+  { value: 'quarter', label: 'This quarter' },
+  { value: 'year', label: 'This financial year' },
+  { value: 'all', label: 'All time' },
+];
 
 export function EmployeeProfilePage() {
   const { id = '' } = useParams();
+  const { can } = usePageAccess();
+  const canSeeSales = can('sales') || can('pos') || can('reports');
+  const [salesRange, setSalesRange] = useState('30d');
   const emp = useQuery({ queryKey: qk.employee(id), queryFn: () => employeesService.get(id) });
   const month = format(new Date(), 'yyyy-MM');
   const attendance = useQuery({ queryKey: qk.attendance(month), queryFn: () => employeesService.attendance(new Date()) });
   const payroll = useQuery({ queryKey: qk.payroll, queryFn: employeesService.payroll });
   const advances = useQuery({ queryKey: qk.advances, queryFn: employeesService.advances.list });
+  const empSales = useQuery({
+    queryKey: ['employees', id, 'sales', salesRange],
+    queryFn: () => employeesService.sales(id, salesRange),
+    enabled: canSeeSales && !!id,
+  });
 
   if (emp.isError) {
     return <Card><EmptyState icon={UsersRound} title="Employee not found" description="This record may have been removed." secondary={<Button asChild variant="secondary"><Link to="/employees">Back to employees</Link></Button>} /></Card>;
@@ -35,6 +60,16 @@ export function EmployeeProfilePage() {
   const myAdvances = advances.data?.filter((a) => a.employeeId === id) ?? [];
   const worked = row ? row.summary.present + row.summary.late + row.summary['half-day'] * 0.5 : 0;
   const workingDays = row ? row.days.filter((d) => d.status && d.status !== 'holiday').length : 0;
+  const salesColumns: Column<EmployeeSalesBill>[] = [
+    { id: 'invoice', header: 'Invoice', hideable: false, sortValue: (b) => b.invoiceNo, cell: (b) => <Link to={`/sales?invoice=${encodeURIComponent(b.invoiceNo)}`} className="font-semibold text-primary hover:underline">{b.invoiceNo}</Link> },
+    { id: 'date', header: 'Date', sortValue: (b) => b.date, cell: (b) => <span className="text-muted-foreground">{formatDate(b.date)} · {formatTime(b.date)}</span> },
+    { id: 'customer', header: 'Customer', cell: (b) => b.customerName },
+    { id: 'items', header: 'Items', cell: (b) => <span className="block max-w-[280px] truncate text-muted-foreground" title={b.items}>{b.items}</span> },
+    { id: 'payment', header: 'Payment', cell: (b) => PAYMENT_LABELS[b.payment as PaymentMethod] ?? b.payment },
+    { id: 'amount', header: 'Amount', align: 'right', sortValue: (b) => b.amount, cell: (b) => <span className="font-semibold">{formatINR(b.amount)}</span> },
+    { id: 'status', header: 'Status', cell: (b) => <StatusBadge status={b.status} /> },
+  ];
+  const tabs = ['personal', 'job', ...(canSeeSales ? ['sales'] : []), 'attendance', 'leave', 'salary', 'advances', 'activity'];
 
   return (
     <>
@@ -62,7 +97,7 @@ export function EmployeeProfilePage() {
       {e && (
         <Tabs defaultValue="personal" className="mt-6">
           <TabsList variant="underline">
-            {['personal', 'job', 'attendance', 'leave', 'salary', 'advances', 'activity'].map((t) => (
+            {tabs.map((t) => (
               <TabsTrigger key={t} value={t} className="capitalize">{t === 'personal' ? 'Personal details' : t === 'job' ? 'Job details' : t}</TabsTrigger>
             ))}
           </TabsList>
@@ -85,6 +120,40 @@ export function EmployeeProfilePage() {
               ]} />
             </Card>
           </TabsContent>
+
+          {canSeeSales && (
+            <TabsContent value="sales" className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Select value={salesRange} onValueChange={setSalesRange} options={SALES_RANGES} icon={<CalendarDays />} ariaLabel="Sales date range" />
+                {can('reports') && (
+                  <Button variant="secondary" size="sm" asChild>
+                    <Link to="/reports?category=employee-sales"><TrendingUp /> Compare all employees</Link>
+                  </Button>
+                )}
+              </div>
+              <div className="stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
+                <StatCard
+                  label="Total sales"
+                  value={empSales.data ? formatINR(empSales.data.summary.total) : '—'}
+                  loading={empSales.isLoading}
+                  accent
+                  hint={empSales.data?.summary.rank ? `Rank #${empSales.data.summary.rank} of ${empSales.data.summary.sellersCount}` : undefined}
+                />
+                <StatCard label="Bills" value={empSales.data?.summary.bills ?? '—'} loading={empSales.isLoading} />
+                <StatCard label="Items sold" value={empSales.data?.summary.items ?? '—'} loading={empSales.isLoading} />
+                <StatCard label="Average bill" value={empSales.data ? formatINR(empSales.data.summary.avgBill) : '—'} loading={empSales.isLoading} />
+              </div>
+              <DataTable
+                data={empSales.data?.bills}
+                isLoading={empSales.isLoading}
+                columns={salesColumns}
+                getRowId={(b) => b.id}
+                searchText={(b) => `${b.invoiceNo} ${b.customerName} ${b.items}`}
+                searchPlaceholder="Search invoice, customer or item"
+                empty={<EmptyState icon={ReceiptText} title="No sales in this period" description={`Bills handled by ${e.name.split(' ')[0]} will appear here.`} />}
+              />
+            </TabsContent>
+          )}
 
           <TabsContent value="attendance">
             <Card>

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Briefcase, CalendarCheck, Eye, LayoutGrid, List, Mail, Phone, Plus, UserPlus, UsersRound } from 'lucide-react';
+import { Briefcase, CalendarCheck, Eye, LayoutGrid, List, Mail, Phone, Plus, TrendingUp, UserPlus, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { BRANCHES } from '@/app/config/constants';
 import { qk, useAppMutation, useEmployees } from '@/hooks/queries';
 import { useDeleteAction } from '@/hooks/useDeleteAction';
+import { usePageAccess } from '@/hooks/usePageAccess';
 import { formatDate, formatINR } from '@/lib/format';
 import { sanitizeText } from '@/lib/sanitize';
 import { cn } from '@/lib/utils';
@@ -86,6 +87,7 @@ function AddEmployeeDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
 
 export function EmployeesPage() {
   const navigate = useNavigate();
+  const { can } = usePageAccess();
   const { data, isLoading } = useEmployees();
   const [view, setView] = useState<'cards' | 'table'>('cards');
   const [open, setOpen] = useState(false);
@@ -129,6 +131,7 @@ export function EmployeesPage() {
         description="Your team, their roles, attendance and pay."
         actions={
           <>
+            {can('reports') && <Button variant="secondary" asChild><Link to="/reports?category=employee-sales"><TrendingUp /> Employee sales</Link></Button>}
             <Button variant="secondary" asChild><Link to="/employees/attendance"><CalendarCheck /> Attendance</Link></Button>
             <Button onClick={() => setOpen(true)}><Plus /> Add Employee</Button>
           </>

@@ -32,6 +32,8 @@ export interface CheckoutInput {
   payment: PaymentMethod;
   branch: string;
   notes?: string;
+  /** Employee who handled this sale (default for lines without their own staff). */
+  staffId?: string;
 }
 
 export interface BillStaff {

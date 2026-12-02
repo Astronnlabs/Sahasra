@@ -39,8 +39,9 @@ export interface SalesDetail {
   summary: { total: number; bills: number; average: number; itemsSold: number; beforeGst: number; gst: number; discount: number };
   timeline: Bucket[];
   byCategory: Group[];
+  byEmployee: Group[];
   byItem: Group[];
-  bills: { id: string; invoiceNo: string; date: string; customerName: string; items: string; itemCount: number; total: number; paid: number; payment: string; status: string }[];
+  bills: { id: string; invoiceNo: string; date: string; customerName: string; soldBy: string; items: string; itemCount: number; total: number; paid: number; payment: string; status: string }[];
 }
 export interface CollectionDetail {
   summary: { net: number; received: number; refunds: number; payments: number };
@@ -96,11 +97,11 @@ export const dashboardService = {
 };
 
 // ── Reports ──
-export type ReportCategory = 'sales' | 'profit' | 'inventory' | 'customers' | 'vendors' | 'expenses' | 'employees' | 'gst' | 'payments';
+export type ReportCategory = 'sales' | 'employee-sales' | 'profit' | 'inventory' | 'customers' | 'vendors' | 'expenses' | 'employees' | 'gst' | 'payments';
 export type CellFormat = 'currency' | 'number' | 'percent' | 'text';
 
 export interface ReportData {
-  kpis: { label: string; value: number; format: CellFormat; change?: number }[];
+  kpis: { label: string; value: number | string; format: CellFormat; change?: number }[];
   chart: {
     type: 'area' | 'bar' | 'donut';
     title: string;

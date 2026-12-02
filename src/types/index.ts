@@ -357,7 +357,8 @@ export interface LineItem {
   rate: number;
   discount: number;
   gstRate: number;
-  /** Staff member who gave this service (salons). */
+  /** Employee who gave this service or made this sale. */
+  staffId?: ID;
   staff?: string;
 }
 

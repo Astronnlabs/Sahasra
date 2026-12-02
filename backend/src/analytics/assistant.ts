@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, subDays } from 'date-fns';
-import { costOf, counted, isLowStock, loadCustomers, loadExpenses, loadProducts, loadSales, sum } from './data.js';
+import { aggregateEmployeeSales, costOf, counted, isLowStock, loadCustomers, loadEmployees, loadExpenses, loadProducts, loadSales, sum } from './data.js';
 
 export interface AssistantReply {
   text: string;
@@ -15,6 +15,18 @@ export async function ask(tenantId: string, question: string): Promise<Assistant
   const q = question.toLowerCase();
   const now = new Date();
 
+  if (/(employee|staff|salesperson|cashier|top seller)/.test(q)) {
+    const from = subDays(now, 30);
+    const [sales, employees] = await Promise.all([loadSales(tenantId, from), loadEmployees(tenantId)]);
+    const valid = sales.filter(counted);
+    const rows = aggregateEmployeeSales(valid, employees, false).filter((r) => r.invoices > 0);
+    if (!rows.length) return { text: 'No sales recorded in the last 30 days yet.', link: { label: 'Open POS', href: '/pos' } };
+    return {
+      text: `${rows[0].name} leads sales in the last 30 days with ${inr(rows[0].revenue)} across ${rows[0].invoices} ${plural(rows[0].invoices, 'bill', 'bills')}.`,
+      bullets: rows.slice(0, 5).map((r) => `${r.name} — ${inr(r.revenue)} (${r.invoices} ${plural(r.invoices, 'bill', 'bills')})`),
+      link: { label: 'Open employee sales report', href: '/reports?category=employee-sales' },
+    };
+  }
   if (/(sale|revenue|today)/.test(q) && !/profit/.test(q)) {
     const todays = (await loadSales(tenantId, subDays(now, 1))).filter((s) => counted(s) && differenceInCalendarDays(now, s.date) === 0);
     if (!todays.length) return { text: 'No sales have been recorded today yet. Bills you create in POS will show up here.', link: { label: 'Open POS', href: '/pos' } };

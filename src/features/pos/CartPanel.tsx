@@ -20,28 +20,30 @@ interface CartPanelProps {
   onPay: () => void;
   /** Show the Retail / Trade price switch. */
   showTradePrice?: boolean;
-  /** Salons: staff who can be named as "done by" on each service (undefined = not used). */
+  /** Active employees who can be named as salesperson on the bill or per service. */
   staff?: BillStaff[];
+  /** Salons: show per-service "done by" picker on lines. */
+  lineStaff?: boolean;
   /** Names of the staff set on a service, listed first. */
   serviceStaff?: (serviceId: string) => string[];
   className?: string;
 }
 
 /** "Done by" picker for one service on the bill. */
-function StaffSelect({ label, value, onChange, staff, preferred }: { label: string; value?: string; onChange: (id: string) => void; staff: BillStaff[]; preferred: string[] }) {
+function StaffSelect({ label, value, onChange, staff, preferred, hasBillStaff }: { label: string; value?: string; onChange: (id: string) => void; staff: BillStaff[]; preferred: string[]; hasBillStaff?: boolean }) {
   const usual = staff.filter((s) => preferred.includes(s.name));
   const others = staff.filter((s) => !preferred.includes(s.name));
   return (
     <label className="mt-1.5 flex items-center gap-1.5 text-2xs">
-      <UserRound className={cn('h-3.5 w-3.5 shrink-0', value ? 'text-primary' : 'text-warning')} />
+      <UserRound className={cn('h-3.5 w-3.5 shrink-0', value || hasBillStaff ? 'text-primary' : 'text-warning')} />
       <span className="max-w-[45%] shrink-0 truncate text-muted-foreground">{label}</span>
       <select
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
         aria-label={`Who did ${label}`}
-        className={cn('h-6 min-w-0 flex-1 rounded-md border bg-card px-1.5 text-2xs font-medium outline-none focus:border-primary/50', value ? 'border-border text-foreground' : 'border-warning/50 text-warning')}
+        className={cn('h-6 min-w-0 flex-1 rounded-md border bg-card px-1.5 text-2xs font-medium outline-none focus:border-primary/50', value || hasBillStaff ? 'border-border text-foreground' : 'border-warning/50 text-warning')}
       >
-        <option value="">Who did it?</option>
+        <option value="">{hasBillStaff ? 'Same as bill' : 'Who did it?'}</option>
         {usual.length > 0 && <optgroup label="Does this service">{usual.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>}
         {(usual.length ? <optgroup label="Other staff">{others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup> : others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>))}
       </select>
@@ -85,7 +87,7 @@ function LineDiscount({ pct, onChange }: { pct: number; onChange: (pct: number) 
   );
 }
 
-export function CartPanel({ state, dispatch, totals, onHold, onPay, showTradePrice, staff, serviceStaff, className }: CartPanelProps) {
+export function CartPanel({ state, dispatch, totals, onHold, onPay, showTradePrice, staff, lineStaff, serviceStaff, className }: CartPanelProps) {
   const [showNotes, setShowNotes] = useState(!!state.notes);
   const empty = state.lines.length === 0;
   const gst = gstSettingOf(useWorkspace().settings);
@@ -105,6 +107,25 @@ export function CartPanel({ state, dispatch, totals, onHold, onPay, showTradePri
           )}
         </div>
         <CustomerPicker value={state.customer} onChange={(customer) => dispatch({ type: 'customer', customer })} />
+        {staff && staff.length > 0 && (
+          <label className="flex items-center gap-2 rounded-lg border border-border bg-surface/60 px-2.5 py-1.5 text-xs">
+            <UserRound className={cn('h-3.5 w-3.5 shrink-0', state.staffId ? 'text-primary' : 'text-subtle')} />
+            <span className="shrink-0 text-muted-foreground">Sold by</span>
+            <select
+              value={state.staffId ?? ''}
+              onChange={(e) => dispatch({ type: 'billStaff', staffId: e.target.value })}
+              aria-label="Sold by employee"
+              className="min-w-0 flex-1 bg-transparent font-medium text-foreground outline-none"
+            >
+              <option value="">Myself (cashier)</option>
+              {staff.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}{s.designation ? ` · ${s.designation}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {showTradePrice && (
           <div className="flex rounded-lg border border-border bg-surface p-0.5 text-xs" role="radiogroup" aria-label="Price list">
             {(['retail', 'trade'] as const).map((v) => (
@@ -144,15 +165,15 @@ export function CartPanel({ state, dispatch, totals, onHold, onPay, showTradePri
                       <p className="text-2xs text-subtle">
                         {formatINR(l.price)}{l.kind === 'package' || !gst.enabled ? '' : ` · GST ${effectiveGst(l.gstRate, gst)}%`}{l.stock !== undefined && l.qty * (l.stockFactor ?? 1) > l.stock ? <span className="text-danger"> · only {Number(l.stock.toFixed(3))} in stock</span> : null}
                       </p>
-                      {l.contents && !(staff && l.serviceParts?.length) && <p className="line-clamp-2 text-2xs text-muted-foreground">Includes: {l.contents}</p>}
+                      {l.contents && !(lineStaff && staff && l.serviceParts?.length) && <p className="line-clamp-2 text-2xs text-muted-foreground">Includes: {l.contents}</p>}
                       {l.serial && <p className="font-mono text-2xs text-muted-foreground">IMEI / S.No. {l.serial}</p>}
-                      {staff && l.kind === 'service' && (
-                        <StaffSelect label="Done by" value={l.staffId} onChange={(id) => dispatch({ type: 'staff', key: l.key, staffId: id })} staff={staff} preferred={serviceStaff?.(l.refId) ?? []} />
+                      {lineStaff && staff && l.kind === 'service' && (
+                        <StaffSelect label="Done by" value={l.staffId} onChange={(id) => dispatch({ type: 'staff', key: l.key, staffId: id })} staff={staff} preferred={serviceStaff?.(l.refId) ?? []} hasBillStaff={!!state.staffId} />
                       )}
-                      {staff && l.kind === 'package' && l.serviceParts?.map((p) => (
-                        <StaffSelect key={p.serviceId} label={p.name} value={l.partStaff?.[p.serviceId]} onChange={(id) => dispatch({ type: 'staff', key: l.key, staffId: id, serviceId: p.serviceId })} staff={staff} preferred={serviceStaff?.(p.serviceId) ?? []} />
+                      {lineStaff && staff && l.kind === 'package' && l.serviceParts?.map((p) => (
+                        <StaffSelect key={p.serviceId} label={p.name} value={l.partStaff?.[p.serviceId]} onChange={(id) => dispatch({ type: 'staff', key: l.key, staffId: id, serviceId: p.serviceId })} staff={staff} preferred={serviceStaff?.(p.serviceId) ?? []} hasBillStaff={!!state.staffId} />
                       ))}
-                      {staff && (l.kind === 'service' || l.serviceParts?.length) && staff.length === 0 && <p className="mt-1 text-2xs text-muted-foreground">Add employees to choose who did it.</p>}
+                      {lineStaff && staff && (l.kind === 'service' || l.serviceParts?.length) && staff.length === 0 && <p className="mt-1 text-2xs text-muted-foreground">Add employees to choose who did it.</p>}
                     </div>
                     <button
                       type="button"

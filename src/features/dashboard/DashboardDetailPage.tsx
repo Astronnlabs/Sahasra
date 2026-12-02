@@ -64,10 +64,12 @@ function Timeline({ data, loading, hourly, title }: { data?: { label: string; am
 }
 
 function SalesView({ d, loading, hourly }: { d?: DetailMap['sales']; loading: boolean; hourly: boolean }) {
+  const sellerOptions = Array.from(new Set((d?.bills ?? []).flatMap((b) => b.soldBy.split(', ').map((s) => s.trim()).filter(Boolean)))).sort();
   const columns: Column<DetailMap['sales']['bills'][number]>[] = [
     { id: 'time', header: 'Time', sortValue: (b) => b.date, cell: (b) => <span className="tabular whitespace-nowrap">{hourly ? formatTime(b.date) : formatDateTime(b.date)}</span> },
     { id: 'invoice', header: 'Bill', hideable: false, cell: (b) => <Link to={`/sales?invoice=${encodeURIComponent(b.invoiceNo)}`} className="font-semibold text-primary hover:underline">{b.invoiceNo}</Link> },
     { id: 'customer', header: 'Customer', cell: (b) => b.customerName },
+    { id: 'soldBy', header: 'Sold by', cell: (b) => <span className="text-muted-foreground">{b.soldBy || '—'}</span> },
     { id: 'items', header: 'Items', cell: (b) => <span className="block max-w-[340px] truncate text-muted-foreground" title={b.items}>{b.items}</span> },
     { id: 'payment', header: 'Paid by', cell: (b) => PAYMENT_LABELS[b.payment as keyof typeof PAYMENT_LABELS] ?? b.payment },
     { id: 'total', header: 'Amount', align: 'right', sortValue: (b) => b.total, cell: (b) => <span className="font-semibold">{money(b.total)}</span> },
@@ -88,25 +90,40 @@ function SalesView({ d, loading, hourly }: { d?: DetailMap['sales']; loading: bo
           <CardContent className="pt-4">{d && <ShareList rows={d.byCategory} empty="No sales in this period." qtyLabel="sold" />}</CardContent>
         </Card>
       </div>
-      <Card className="mb-5">
-        <CardHeader title="Top items" description="What sold, before GST" />
-        <CardContent className="pt-4">
-          {d && (
-            <div className="grid gap-x-10 gap-y-3 md:grid-cols-2">
-              {d.byItem.slice(0, 20).map((i, n) => (
-                <div key={i.name} className="flex items-center gap-3 text-[13px]">
-                  <span className="tabular w-5 text-2xs text-subtle">{n + 1}</span>
-                  <span className="min-w-0 flex-1 truncate">{i.name}</span>
-                  <span className="tabular text-xs text-muted-foreground">× {Number(i.qty.toFixed(2))}</span>
-                  <span className="tabular w-24 text-right font-semibold">{money(i.amount)}</span>
-                </div>
-              ))}
-              {!d.byItem.length && <p className="text-[13px] text-muted-foreground">No items sold in this period.</p>}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      <DataTable data={d?.bills} isLoading={loading} columns={columns} getRowId={(b) => b.id} searchText={(b) => `${b.invoiceNo} ${b.customerName} ${b.items}`} searchPlaceholder="Search bill, customer or item" empty={<EmptyState icon={CalendarDays} title="No bills in this period." description="Bills appear here as soon as they are made in POS." />} />
+      <div className="mb-5 grid gap-5 xl:grid-cols-[1fr_1.4fr]">
+        <Card>
+          <CardHeader title="By employee" description="Sales by staff & cashier" actions={<Link to="/reports?category=employee-sales" className="text-xs font-medium text-primary hover:underline">Full report</Link>} />
+          <CardContent className="pt-4">{d && <ShareList rows={d.byEmployee} empty="No sales in this period." />}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader title="Top items" description="What sold, before GST" />
+          <CardContent className="pt-4">
+            {d && (
+              <div className="grid gap-x-10 gap-y-3 md:grid-cols-2">
+                {d.byItem.slice(0, 20).map((i, n) => (
+                  <div key={i.name} className="flex items-center gap-3 text-[13px]">
+                    <span className="tabular w-5 text-2xs text-subtle">{n + 1}</span>
+                    <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                    <span className="tabular text-xs text-muted-foreground">× {Number(i.qty.toFixed(2))}</span>
+                    <span className="tabular w-24 text-right font-semibold">{money(i.amount)}</span>
+                  </div>
+                ))}
+                {!d.byItem.length && <p className="text-[13px] text-muted-foreground">No items sold in this period.</p>}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+      <DataTable
+        data={d?.bills}
+        isLoading={loading}
+        columns={columns}
+        getRowId={(b) => b.id}
+        searchText={(b) => `${b.invoiceNo} ${b.customerName} ${b.soldBy} ${b.items}`}
+        searchPlaceholder="Search bill, customer, employee or item"
+        filters={sellerOptions.length > 0 ? [{ id: 'soldBy', label: 'Employees', options: sellerOptions.map((n) => ({ value: n, label: n })), predicate: (b, v) => b.soldBy.split(', ').includes(v) }] : undefined}
+        empty={<EmptyState icon={CalendarDays} title="No bills in this period." description="Bills appear here as soon as they are made in POS." />}
+      />
     </>
   );
 }

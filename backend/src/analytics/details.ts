@@ -1,6 +1,6 @@
 import { db } from '../db.js';
 import { num, round2 } from '../lib/serialize.js';
-import { counted, inWindow, loadExpenses, loadSales, periodWindow, sum, type SaleRow } from './data.js';
+import { aggregateEmployeeSales, buildEmployeeLookup, counted, inWindow, loadEmployees, loadExpenses, loadSales, periodWindow, saleStaffShares, sum, type SaleRow } from './data.js';
 
 /** Branch filter value from the dashboard → the branch name stored on bills ('' = all branches). */
 export const branchName = (branch: string) => (branch === 'all' ? '' : branch === 'br_main' ? 'Main Branch' : branch);
@@ -83,7 +83,15 @@ async function salesInRange(tenantId: string, range: string, branch: string) {
 
 export async function salesDetail(tenantId: string, range: string, branch: string) {
   const { sales } = await salesInRange(tenantId, range, branch);
-  const lines = netLines(sales, await categories(tenantId, sales));
+  const [cats, employees] = await Promise.all([categories(tenantId, sales), loadEmployees(tenantId)]);
+  const lines = netLines(sales, cats);
+  const lookup = buildEmployeeLookup(employees);
+  const byEmployee = aggregateEmployeeSales(sales, employees, false).map((r) => ({
+    name: r.name,
+    amount: round2(r.revenue),
+    count: r.invoices,
+    qty: round2(r.qty),
+  }));
   const total = sum(sales, (s) => s.total);
   return {
     summary: {
@@ -97,12 +105,14 @@ export async function salesDetail(tenantId: string, range: string, branch: strin
     },
     timeline: timeline(sales, (s) => s.date, (s) => s.total, range),
     byCategory: group(lines, (l) => l.category, (l) => l.net, (l) => l.qty),
+    byEmployee,
     byItem: group(lines, (l) => l.name, (l) => l.net, (l) => l.qty).slice(0, 50),
     bills: [...sales].reverse().map((s) => ({
       id: s.id,
       invoiceNo: s.invoiceNo,
       date: s.date.toISOString(),
       customerName: s.customerName,
+      soldBy: saleStaffShares(s, lookup).map((x) => x.name).join(', '),
       items: s.items.map((i) => `${i.name}${i.qty !== 1 ? ` × ${i.qty}` : ''}`).join(', '),
       itemCount: round2(sum(s.items, (i) => i.qty)),
       total: s.total,

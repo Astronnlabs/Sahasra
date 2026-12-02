@@ -16,9 +16,27 @@ type EmployeeInput = Omit<Employee, 'id' | 'code' | OptionalProfile> & Partial<P
 
 const employees = resource<Employee, EmployeeInput>('/employees');
 
+export interface EmployeeSalesBill {
+  id: string;
+  invoiceNo: string;
+  date: string;
+  customerName: string;
+  items: string;
+  amount: number;
+  billTotal: number;
+  payment: string;
+  status: string;
+}
+
+export interface EmployeeSalesReport {
+  summary: { total: number; bills: number; items: number; avgBill: number; rank: number | null; sellersCount: number };
+  bills: EmployeeSalesBill[];
+}
+
 export const employeesService = {
   ...employees,
   list: () => api.get<EmployeeWithToday[]>('/employees'),
+  sales: (id: string, range = '30d') => api.get<EmployeeSalesReport>(`/employees/${id}/sales`, { range }),
   attendance: (month: Date) => api.get<AttendanceRow[]>('/attendance', { month: format(month, 'yyyy-MM') }),
   /** Marks one or more employees for a day. `onlyUnmarked` keeps existing marks (except absences). */
   setAttendance: (employeeIds: string | string[], date: Date, status: AttendanceStatus, onlyUnmarked = false) =>

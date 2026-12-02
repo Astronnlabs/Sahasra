@@ -51,9 +51,9 @@ export function PosPage() {
   const { data: products, isLoading } = useProducts();
   const { data: services } = useQuery({ queryKey: qk.services, queryFn: catalogServicesService.list });
   const { data: packages } = useQuery({ queryKey: qk.packages, queryFn: packagesService.list });
-  // Salons: who gave each service is picked on the bill.
+  // Salons: who gave each service is picked per line; all businesses can pick who sold the bill.
   const staffOnBill = !!cfg.services.staffOnBill;
-  const { data: staff } = useQuery({ queryKey: ['pos', 'staff'], queryFn: billStaffService.list, enabled: staffOnBill });
+  const { data: staff } = useQuery({ queryKey: ['pos', 'staff'], queryFn: billStaffService.list });
   const cart = usePosCart();
   const { state, dispatch, totals } = cart;
 
@@ -235,8 +235,9 @@ export function PosPage() {
         payment: method,
         branch: BRANCHES.find((b) => b.id === branch)?.name ?? 'Main Branch',
         notes: state.notes || undefined,
+        ...(state.staffId ? { staffId: state.staffId } : {}),
       }),
-    { invalidate: [qk.sales, qk.products, qk.customers, qk.inventory, qk.notifications, ['dashboard']] },
+    { invalidate: [qk.sales, qk.products, qk.customers, qk.inventory, qk.notifications, ['dashboard'], ['reports'], ['employees']] },
   );
 
   const setFirst = useAppMutation(
@@ -285,7 +286,8 @@ export function PosPage() {
     onHold: hold,
     onPay: openPayment,
     showTradePrice: !!cfg.goods.features.tradePrice,
-    staff: staffOnBill ? staff ?? [] : undefined,
+    staff: staff ?? [],
+    lineStaff: staffOnBill,
     serviceStaff: (id: string) => services?.find((s) => s.id === id)?.staff ?? [],
   };
   const current = tabs.find((t) => t.id === activeTab)!;

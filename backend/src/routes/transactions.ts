@@ -66,6 +66,8 @@ transactionsRouter.post('/sales/checkout', requireTenant, guard('pos', 'create')
       priceList: z.enum(['retail', 'trade']).default('retail'),
       branch: text(60).default('Main Branch'),
       notes: text(300).optional(),
+      /** Employee who handled / made this sale (applied to lines without their own staff). */
+      staffId: z.string().max(40).optional(),
     })
     .parse(req.body);
 
@@ -118,6 +120,7 @@ export interface SaleInput {
   priceList: 'retail' | 'trade';
   branch: string;
   notes?: string;
+  staffId?: string;
 }
 
 /**
@@ -129,7 +132,7 @@ export async function createSale(tx: Tx, req: Request, b: SaleInput, opts: { can
   const tenantId = tid(req);
   const settings = await settingsOf(tx, tenantId);
   const allowNegative = settings.allowNegativeStock !== false;
-  const priced = await priceLines(tx, tenantId, b.items, { canFreeText: opts.canFreeText, priceList: b.priceList });
+  const priced = await priceLines(tx, tenantId, b.items, { canFreeText: opts.canFreeText, priceList: b.priceList, defaultStaffId: b.staffId });
   const { stock, products, consume } = priced;
   // GST as set for the business (off, one rate for all, or each item's own rate).
   const items = applyGst(priced.items, settings);

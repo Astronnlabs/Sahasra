@@ -1,14 +1,15 @@
 import { differenceInCalendarDays } from 'date-fns';
 import type { PageId } from '../lib/access.js';
 import { salesSeries, type SalesRange } from './dashboard.js';
-import { costOf, counted, inWindow, isLowStock, loadCustomers, loadEmployees, loadExpenses, loadProducts, loadPurchases, loadSales, loadVendors, pctChange, periodWindow, sum, tracksStock, type SaleRow } from './data.js';
+import { aggregateEmployeeSales, costOf, counted, inWindow, isLowStock, loadCustomers, loadEmployees, loadExpenses, loadProducts, loadPurchases, loadSales, loadVendors, pctChange, periodWindow, sum, tracksStock, type SaleRow } from './data.js';
 
-export const REPORT_CATEGORIES = ['sales', 'profit', 'inventory', 'customers', 'vendors', 'expenses', 'employees', 'gst', 'payments'] as const;
+export const REPORT_CATEGORIES = ['sales', 'employee-sales', 'profit', 'inventory', 'customers', 'vendors', 'expenses', 'employees', 'gst', 'payments'] as const;
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
 
 /** A report is shown only if the user can open at least one of the pages its data comes from. */
 export const REPORT_PAGES: Record<ReportCategory, PageId[]> = {
   sales: ['sales', 'pos'],
+  'employee-sales': ['sales', 'pos'],
   profit: ['sales', 'pos'],
   inventory: ['inventory'],
   customers: ['customers'],
@@ -21,7 +22,7 @@ export const REPORT_PAGES: Record<ReportCategory, PageId[]> = {
 
 type CellFormat = 'currency' | 'number' | 'percent' | 'text';
 interface ReportData {
-  kpis: { label: string; value: number; format: CellFormat; change?: number }[];
+  kpis: { label: string; value: number | string; format: CellFormat; change?: number }[];
   chart: { type: 'area' | 'bar' | 'donut'; title: string; data: { label: string; value: number; value2?: number }[]; series: [string] | [string, string] };
   table: { title: string; columns: { key: string; label: string; format: CellFormat }[]; rows: Record<string, string | number>[] };
 }
@@ -79,6 +80,46 @@ export async function buildReport(tenantId: string, category: ReportCategory, ra
             { key: 'share', label: 'Share', format: 'percent' },
           ],
           rows: Array.from(byCat, ([category, r]) => ({ category, invoices: r.invoices.size, qty: r.qty, revenue: r0(r.revenue), share: share(r.revenue, totalCat) })).sort((a, b) => b.revenue - a.revenue),
+        },
+      };
+    }
+    case 'employee-sales': {
+      const rows = aggregateEmployeeSales(sales, employees, true);
+      const sellers = rows.filter((r) => r.invoices > 0);
+      const top = sellers[0];
+      return {
+        kpis: [
+          { label: 'Total sales', value: r0(revenue), format: 'currency', change: pctChange(revenue, prevRevenue) },
+          { label: 'Selling staff', value: sellers.length, format: 'number' },
+          { label: 'Top performer', value: top ? top.name : '—', format: 'text' },
+          { label: 'Top seller sales', value: top ? r0(top.revenue) : 0, format: 'currency' },
+        ],
+        chart: {
+          type: 'bar',
+          title: 'Sales by employee',
+          data: sellers.slice(0, 12).map((r) => ({ label: r.name, value: r0(r.revenue) })),
+          series: ['Sales'],
+        },
+        table: {
+          title: 'Employee-wise sales',
+          columns: [
+            { key: 'name', label: 'Employee', format: 'text' },
+            { key: 'designation', label: 'Role', format: 'text' },
+            { key: 'invoices', label: 'Bills', format: 'number' },
+            { key: 'qty', label: 'Items sold', format: 'number' },
+            { key: 'revenue', label: 'Sales', format: 'currency' },
+            { key: 'avgBill', label: 'Avg bill', format: 'currency' },
+            { key: 'share', label: 'Share', format: 'percent' },
+          ],
+          rows: rows.map((r) => ({
+            name: r.name,
+            designation: r.designation,
+            invoices: r.invoices,
+            qty: Math.round(r.qty * 100) / 100,
+            revenue: r0(r.revenue),
+            avgBill: r.invoices ? r0(r.revenue / r.invoices) : 0,
+            share: share(r.revenue, revenue),
+          })),
         },
       };
     }

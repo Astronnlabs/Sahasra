@@ -30,7 +30,7 @@ export { salesService, billStaffService, type BillStaff, purchasesService, expen
 export { ebillingService, type EBillingState, type BillMessageRow, type TemplateStatus, type VaahakAccount } from './api/ebilling';
 export { printJobsService, type PrintJobRecord } from './api/printJobs';
 export { SALE_CREATED_EVENT } from './api/saleEvents';
-export { employeesService, type AttendanceRow, type EmployeeWithToday } from './api/people';
+export { employeesService, type AttendanceRow, type EmployeeSalesBill, type EmployeeSalesReport, type EmployeeWithToday } from './api/people';
 export { restaurantService, hotelService, salonService, jewelleryService, pharmacyService, publicBookingService, type BookingSettings, type BookingState, type PublicBooking } from './api/industry';
 export {
   usersService,

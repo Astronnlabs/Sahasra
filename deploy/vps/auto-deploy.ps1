@@ -94,8 +94,8 @@ function Invoke-SshKeyOnly([string]$RemoteCmd) {
   $prevErr = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    & ssh -p $Port -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $Target $RemoteCmd
-    return $LASTEXITCODE
+    & ssh -p $Port -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $Target $RemoteCmd | Out-Host
+    return [int]$LASTEXITCODE
   } finally {
     $ErrorActionPreference = $prevErr
   }
